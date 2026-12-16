@@ -10,6 +10,7 @@ interface ChessBoardProps {
   orientation: PlayerColor;
   canMove: boolean;
   lastMove: { from: string; to: string } | null;
+  isDark?: boolean;
   onMove: (from: string, to: string, promotion?: string) => void;
 }
 
@@ -37,6 +38,7 @@ export function ChessBoard({
   orientation,
   canMove,
   lastMove,
+  isDark = true,
   onMove,
 }: ChessBoardProps) {
   const boardRef = useRef<HTMLDivElement | null>(null);
@@ -199,7 +201,9 @@ export function ChessBoard({
     <div className="relative select-none w-full max-w-[560px] aspect-square mx-auto">
       <div
         ref={boardRef}
-        className="grid grid-cols-8 grid-rows-8 w-full h-full rounded-xl overflow-hidden border-2 border-slate-700/80 shadow-2xl"
+        className={`grid grid-cols-8 grid-rows-8 w-full h-full rounded-xl overflow-hidden border-2 shadow-2xl ${
+          isDark ? "border-blue-900/70" : "border-slate-300"
+        }`}
       >
         {ranks.map((rank, rIdx) =>
           files.map((file, cIdx) => {
@@ -222,11 +226,11 @@ export function ChessBoard({
               piece.startsWith(orientation) &&
               chess.turn() === orientation;
 
-            let bgClass = isLight ? "bg-[#e8dcc8]" : "bg-[#769656]";
+            let bgClass = isLight ? "bg-[#e2e8f0]" : "bg-[#4b7399]";
             if (isSelected) {
-              bgClass = isLight ? "bg-[#f6f682]" : "bg-[#bbcb44]";
+              bgClass = isLight ? "bg-[#93c5fd]" : "bg-[#2563eb]";
             } else if (isLastFrom || isLastTo) {
-              bgClass = isLight ? "bg-[#f5f682]/85" : "bg-[#baca44]/85";
+              bgClass = isLight ? "bg-[#bfdbfe]" : "bg-[#3b82f6]/85";
             }
 
             return (
@@ -259,7 +263,7 @@ export function ChessBoard({
                 {cIdx === 0 && (
                   <span
                     className={`absolute top-0.5 left-1 text-[10px] sm:text-xs font-bold leading-none pointer-events-none ${
-                      isLight ? "text-[#769656]" : "text-[#e8dcc8]"
+                      isLight ? "text-[#4b7399]" : "text-[#e2e8f0]"
                     }`}
                   >
                     {rank}
@@ -270,7 +274,7 @@ export function ChessBoard({
                 {rIdx === 7 && (
                   <span
                     className={`absolute bottom-0.5 right-1 text-[10px] sm:text-xs font-bold leading-none pointer-events-none ${
-                      isLight ? "text-[#769656]" : "text-[#e8dcc8]"
+                      isLight ? "text-[#4b7399]" : "text-[#e2e8f0]"
                     }`}
                   >
                     {file}
@@ -312,12 +316,26 @@ export function ChessBoard({
       {/* Pawn Promotion Modal */}
       {pendingPromo && (
         <div className="absolute inset-0 z-40 bg-slate-950/75 backdrop-blur-xs rounded-xl flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl p-5 shadow-2xl text-center max-w-xs w-full">
-            <h3 className="text-base font-semibold text-white mb-3">
+          <div
+            className={`rounded-2xl p-5 shadow-2xl text-center max-w-xs w-full border ${
+              isDark
+                ? "bg-[#0a1120] border-blue-900/70"
+                : "bg-white border-slate-200"
+            }`}
+          >
+            <h3
+              className={`text-base font-semibold mb-3 ${
+                isDark ? "text-white" : "text-slate-900"
+              }`}
+            >
               Bauer umwandeln
             </h3>
-            <p className="text-xs text-slate-400 mb-4">
-              Wähle eine Figur für das Zielfeld:
+            <p
+              className={`text-xs mb-4 ${
+                isDark ? "text-slate-400" : "text-slate-500"
+              }`}
+            >
+              Umwandlungsfigur wählen:
             </p>
             <div className="grid grid-cols-4 gap-2">
               {(
@@ -336,7 +354,11 @@ export function ChessBoard({
                     setPendingPromo(null);
                     onMove(from, to, opt.code);
                   }}
-                  className="flex flex-col items-center gap-1 p-2 rounded-xl bg-slate-800 hover:bg-emerald-600/30 border border-slate-700 hover:border-emerald-500 transition cursor-pointer"
+                  className={`flex flex-col items-center gap-1 p-2 rounded-xl border transition cursor-pointer ${
+                    isDark
+                      ? "bg-slate-900 hover:bg-blue-600/30 border-blue-900/60 hover:border-blue-500"
+                      : "bg-slate-50 hover:bg-blue-50 border-slate-200 hover:border-blue-500"
+                  }`}
                 >
                   <div className="w-10 h-10">
                     <ChessPiece
@@ -345,7 +367,11 @@ export function ChessBoard({
                       }
                     />
                   </div>
-                  <span className="text-[11px] text-slate-200 font-medium">
+                  <span
+                    className={`text-[11px] font-medium ${
+                      isDark ? "text-slate-200" : "text-slate-700"
+                    }`}
+                  >
                     {opt.label}
                   </span>
                 </button>
@@ -354,7 +380,11 @@ export function ChessBoard({
             <button
               type="button"
               onClick={() => setPendingPromo(null)}
-              className="mt-4 text-xs text-slate-400 hover:text-slate-200 underline cursor-pointer"
+              className={`mt-4 text-xs underline cursor-pointer ${
+                isDark
+                  ? "text-slate-400 hover:text-slate-200"
+                  : "text-slate-500 hover:text-slate-800"
+              }`}
             >
               Abbrechen
             </button>

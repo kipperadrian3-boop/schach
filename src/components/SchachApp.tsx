@@ -122,6 +122,7 @@ export function SchachApp() {
   const [game, setGame] = useState<PublicGameState | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [muted, setMuted] = useState<boolean>(false);
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [confirmResign, setConfirmResign] = useState<boolean>(false);
   const [health, setHealth] = useState<HealthInfo | null>(null);
   const [liveTickNow, setLiveTickNow] = useState<number>(0);
@@ -155,6 +156,11 @@ export function SchachApp() {
 
       const savedMuted = localStorage.getItem("schach_muted");
       if (savedMuted === "true") setMuted(true);
+
+      const savedTheme = localStorage.getItem("schach_theme");
+      if (savedTheme === "light" || savedTheme === "dark") {
+        setTheme(savedTheme);
+      }
 
       const params = new URLSearchParams(window.location.search);
       const gid = params.get("game");
@@ -217,6 +223,14 @@ export function SchachApp() {
     setMuted(next);
     localStorage.setItem("schach_muted", String(next));
   };
+
+  const toggleTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    localStorage.setItem("schach_theme", next);
+  };
+
+  const isDark = theme === "dark";
 
   const openGame = useCallback(
     (newGame: PublicGameState) => {
@@ -381,11 +395,7 @@ export function SchachApp() {
         if (res.status === 404) {
           notFoundStreak += 1;
           if (notFoundStreak >= 2) {
-            setErrorMsg(
-              health?.isVercelWithoutRedis
-                ? "Partie auf diesem Server nicht gefunden (Vercel läuft ohne Redis im Arbeitsspeicher). Bitte verbinde Upstash Redis im Vercel-Dashboard unter Storage."
-                : "Die Partie wurde auf dem Server nicht mehr gefunden."
-            );
+            setErrorMsg("Partie nicht mehr verfügbar.");
             nextDelay = 2500;
           }
           scheduleNext(nextDelay);
@@ -711,7 +721,7 @@ export function SchachApp() {
     if (!game || game.status === "active") return null;
     if (game.winner === "draw") {
       return {
-        title: "Unentschieden!",
+        title: "Unentschieden",
         subtitle: game.statusReason,
         tone: "neutral" as const,
       };
@@ -720,62 +730,112 @@ export function SchachApp() {
       return {
         title:
           game.winner === "w"
-            ? `${game.white.name} gewinnt!`
-            : `${game.black.name} gewinnt!`,
+            ? `${game.white.name} gewinnt`
+            : `${game.black.name} gewinnt`,
         subtitle: game.statusReason,
         tone: "neutral" as const,
       };
     }
     const won = game.winner === game.yourColor;
     return {
-      title: won ? "Du hast gewonnen!" : "Du hast verloren",
+      title: won ? "Sieg" : "Niederlage",
       subtitle: game.statusReason,
       tone: won ? ("win" as const) : ("loss" as const),
     };
   }, [game]);
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+    <div
+      className={`min-h-screen flex flex-col transition-colors ${
+        isDark ? "bg-[#030712] text-slate-100" : "bg-slate-50 text-slate-900"
+      }`}
+    >
       {/* Top Navbar */}
-      <header className="border-b border-slate-800/80 bg-slate-900/70 backdrop-blur-md">
+      <header
+        className={`border-b backdrop-blur-md transition-colors ${
+          isDark
+            ? "border-blue-950/80 bg-[#070d1a]/85"
+            : "border-slate-200 bg-white/85"
+        }`}
+      >
         <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
           <button
             type="button"
             onClick={phase === "searching" ? cancelSearch : backToLobby}
             className="flex items-center gap-2.5 text-left cursor-pointer group"
           >
-            <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center group-hover:bg-emerald-500/25 transition">
+            <div
+              className={`w-8 h-8 rounded-lg border flex items-center justify-center transition ${
+                isDark
+                  ? "bg-blue-600/15 border-blue-500/35 group-hover:bg-blue-600/25"
+                  : "bg-blue-50 border-blue-200 group-hover:bg-blue-100"
+              }`}
+            >
               <div className="w-6 h-6">
                 <ChessPiece piece="wN" />
               </div>
             </div>
             <div>
-              <span className="font-bold tracking-tight text-white text-lg">
+              <span
+                className={`font-bold tracking-tight text-lg ${
+                  isDark ? "text-white" : "text-slate-900"
+                }`}
+              >
                 SchachOnline
               </span>
-              <span className="hidden sm:inline-block ml-2 text-xs text-emerald-400 font-medium bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                1v1 Live
+              <span
+                className={`hidden sm:inline-block ml-2 text-xs font-medium px-2 py-0.5 rounded-full border ${
+                  isDark
+                    ? "text-blue-400 bg-blue-500/10 border-blue-500/25"
+                    : "text-blue-700 bg-blue-50 border-blue-200"
+                }`}
+              >
+                1v1
               </span>
             </div>
           </button>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             {health && phase === "lobby" && (
-              <div className="hidden sm:flex items-center gap-2 text-xs text-slate-400 bg-slate-800/70 px-3 py-1.5 rounded-full border border-slate-700/60">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              <div
+                className={`hidden sm:flex items-center gap-2 text-xs px-3 py-1.5 rounded-full border ${
+                  isDark
+                    ? "text-slate-300 bg-[#0c162b] border-blue-900/60"
+                    : "text-slate-600 bg-slate-100 border-slate-200"
+                }`}
+              >
+                <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
                 <span>
                   {health.searchingCount === 1
-                    ? "1 Spieler sucht gerade"
-                    : `${health.searchingCount} Spieler suchen gerade`}
+                    ? "1 wartend"
+                    : `${health.searchingCount} wartend`}
                 </span>
               </div>
             )}
 
             <button
               type="button"
+              onClick={toggleTheme}
+              data-testid="theme-toggle-btn"
+              title={isDark ? "Heller Modus" : "Dunkler Modus"}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
+                isDark
+                  ? "bg-[#0c162b] hover:bg-[#132240] border-blue-900/60 text-slate-200"
+                  : "bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700"
+              }`}
+            >
+              {isDark ? "☀️ Hell" : "🌙 Dunkel"}
+            </button>
+
+            <button
+              type="button"
               onClick={toggleMute}
               title={muted ? "Ton einschalten" : "Ton stummschalten"}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition cursor-pointer"
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
+                isDark
+                  ? "bg-[#0c162b] hover:bg-[#132240] border-blue-900/60 text-slate-200"
+                  : "bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700"
+              }`}
             >
               {muted ? "🔇 Ton aus" : "🔊 Ton an"}
             </button>
@@ -786,12 +846,18 @@ export function SchachApp() {
       {/* Main Content */}
       <main className="flex-1 flex flex-col items-center justify-center p-4 sm:p-6">
         {errorMsg && (
-          <div className="mb-4 max-w-xl w-full bg-red-500/10 border border-red-500/40 text-red-200 px-4 py-3 rounded-xl text-sm flex items-center justify-between gap-3">
+          <div
+            className={`mb-4 max-w-xl w-full border px-4 py-3 rounded-xl text-sm flex items-center justify-between gap-3 ${
+              isDark
+                ? "bg-red-500/10 border-red-500/40 text-red-200"
+                : "bg-red-50 border-red-200 text-red-700"
+            }`}
+          >
             <span>{errorMsg}</span>
             <button
               type="button"
               onClick={() => setErrorMsg(null)}
-              className="text-red-300 hover:text-white font-bold cursor-pointer"
+              className="font-bold cursor-pointer opacity-75 hover:opacity-100"
             >
               ✕
             </button>
@@ -801,18 +867,38 @@ export function SchachApp() {
         {/* LOBBY VIEW */}
         {phase === "lobby" && (
           <div className="max-w-xl w-full space-y-5">
-            <div className="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl">
+            <div
+              className={`border rounded-3xl p-6 sm:p-8 shadow-2xl ${
+                isDark
+                  ? "bg-[#0a1120] border-blue-950/90"
+                  : "bg-white border-slate-200"
+              }`}
+            >
               <div className="text-center mb-7">
-                <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-teal-500/10 border border-emerald-500/30 mb-4">
+                <div
+                  className={`inline-flex items-center justify-center w-16 h-16 rounded-2xl border mb-4 ${
+                    isDark
+                      ? "bg-gradient-to-br from-blue-600/20 to-blue-900/10 border-blue-500/35"
+                      : "bg-blue-50 border-blue-200"
+                  }`}
+                >
                   <div className="w-12 h-12">
                     <ChessPiece piece="wK" />
                   </div>
                 </div>
-                <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-                  Online gegen echte Spieler
+                <h1
+                  className={`text-2xl sm:text-3xl font-bold tracking-tight ${
+                    isDark ? "text-white" : "text-slate-900"
+                  }`}
+                >
+                  Online-Schach
                 </h1>
-                <p className="text-slate-400 text-sm mt-2">
-                  Drücke auf <strong className="text-slate-200">Gegner suchen</strong>, warte bis jemand anderes auch drückt – und spielt sofort los!
+                <p
+                  className={`text-sm mt-2 ${
+                    isDark ? "text-slate-400" : "text-slate-500"
+                  }`}
+                >
+                  1v1 Live-Partien mit automatischer Gegnersuche.
                 </p>
               </div>
 
@@ -820,9 +906,11 @@ export function SchachApp() {
               <div className="mb-5">
                 <label
                   htmlFor="player-name"
-                  className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2"
+                  className={`block text-xs font-semibold uppercase tracking-wider mb-2 ${
+                    isDark ? "text-slate-400" : "text-slate-500"
+                  }`}
                 >
-                  Dein Spielername
+                  Spielername
                 </label>
                 <input
                   id="player-name"
@@ -830,15 +918,23 @@ export function SchachApp() {
                   maxLength={24}
                   value={playerName}
                   onChange={(e) => handleNameChange(e.target.value)}
-                  placeholder="z.B. Großmeister_Max"
-                  className="w-full px-4 py-3 rounded-xl bg-slate-950/80 border border-slate-700/80 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition text-sm"
+                  placeholder="Spielername"
+                  className={`w-full px-4 py-3 rounded-xl border focus:outline-none focus:border-blue-500 transition text-sm ${
+                    isDark
+                      ? "bg-[#050914] border-blue-950 text-white placeholder-slate-500"
+                      : "bg-slate-50 border-slate-200 text-slate-900 placeholder-slate-400"
+                  }`}
                 />
               </div>
 
               {/* Time Controls */}
               <div className="mb-6">
-                <span className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
-                  Zeitmodus wählen
+                <span
+                  className={`block text-xs font-semibold uppercase tracking-wider mb-2 ${
+                    isDark ? "text-slate-400" : "text-slate-500"
+                  }`}
+                >
+                  Zeitmodus
                 </span>
                 <div className="grid grid-cols-2 gap-2.5">
                   {(Object.keys(TIME_CONTROLS) as TimeControlId[]).map((id) => {
@@ -852,19 +948,37 @@ export function SchachApp() {
                         onClick={() => setTimeControl(id)}
                         className={`p-3 rounded-xl border text-left transition cursor-pointer ${
                           selected
-                            ? "bg-emerald-500/15 border-emerald-500 text-white shadow-sm shadow-emerald-500/20"
-                            : "bg-slate-950/50 border-slate-800 text-slate-300 hover:border-slate-700 hover:bg-slate-800/50"
+                            ? isDark
+                              ? "bg-blue-600/20 border-blue-500 text-white shadow-sm shadow-blue-500/20"
+                              : "bg-blue-50 border-blue-600 text-slate-900 shadow-sm"
+                            : isDark
+                              ? "bg-[#050914] border-blue-950/90 text-slate-300 hover:border-blue-800 hover:bg-[#0d172c]"
+                              : "bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-100"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1.5">
                           <span className="font-semibold text-sm">{cfg.label}</span>
-                          {waitingInMode > 0 && (
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                              {waitingInMode} wartet
-                            </span>
-                          )}
+                          <span
+                            className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full border ${
+                              waitingInMode > 0
+                                ? isDark
+                                  ? "bg-blue-500/25 text-blue-300 border-blue-400/40"
+                                  : "bg-blue-100 text-blue-700 border-blue-300"
+                                : isDark
+                                  ? "bg-slate-900 text-slate-400 border-slate-800"
+                                  : "bg-slate-100 text-slate-500 border-slate-200"
+                            }`}
+                          >
+                            {waitingInMode === 1
+                              ? "1 wartet"
+                              : `${waitingInMode} warten`}
+                          </span>
                         </div>
-                        <div className="text-xs text-slate-400 mt-0.5">
+                        <div
+                          className={`text-xs mt-0.5 ${
+                            isDark ? "text-slate-400" : "text-slate-500"
+                          }`}
+                        >
                           {cfg.description}
                         </div>
                       </button>
@@ -879,59 +993,48 @@ export function SchachApp() {
                 data-testid="find-opponent-btn"
                 onClick={() => startSearch()}
                 disabled={!playerId}
-                className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 active:scale-[0.99] disabled:opacity-50 text-slate-950 font-bold text-lg shadow-lg shadow-emerald-500/25 transition flex items-center justify-center gap-3 cursor-pointer"
+                className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 active:scale-[0.99] disabled:opacity-50 text-white font-bold text-lg shadow-lg shadow-blue-600/25 transition flex items-center justify-center gap-3 cursor-pointer"
               >
-                <span>⚔️</span>
                 <span>Gegner suchen</span>
               </button>
 
               {health && (
-                <div className="mt-4 flex items-center justify-center gap-2 text-xs text-slate-400">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <div
+                  className={`mt-4 flex items-center justify-center gap-2 text-xs ${
+                    isDark ? "text-slate-400" : "text-slate-500"
+                  }`}
+                >
+                  <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
                   <span>
-                    {health.searchingCount === 0
-                      ? "Aktuell wartet noch niemand in der Suche"
-                      : health.searchingCount === 1
-                        ? "1 Spieler wartet gerade auf einen Gegner!"
-                        : `${health.searchingCount} Spieler suchen gerade`}
+                    {health.searchingCount === 1
+                      ? "1 Spieler in der Warteschlange"
+                      : `${health.searchingCount} Spieler in der Warteschlange`}
                   </span>
                 </div>
               )}
             </div>
-
-            {health?.isVercelWithoutRedis ? (
-              <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 text-xs text-amber-200 leading-relaxed space-y-1.5">
-                <div className="font-bold text-amber-100">
-                  ⚠️ Wichtig für zuverlässiges Online-Spielen auf Vercel:
-                </div>
-                <p>
-                  Aktuell läuft der Server ohne gemeinsame Datenbank (nur im
-                  lokalen RAM). Dadurch kann bei mehreren Vercel-Servern
-                  „Partie nicht gefunden“ erscheinen.
-                </p>
-                <p className="text-amber-100/90">
-                  <strong>Lösung (1 Minute, kostenlos):</strong> Öffne in Vercel
-                  dein Projekt → <em>Storage → Create Database → Upstash Redis</em>{" "}
-                  (oder <em>Redis</em>), verbinde die Datenbank mit{" "}
-                  <strong>schach22</strong> und klicke auf <strong>Redeploy</strong>.
-                </p>
-              </div>
-            ) : health?.storageMode === "redis" ? (
-              <div className="bg-emerald-500/10 border border-emerald-500/25 rounded-2xl px-4 py-2.5 text-xs text-emerald-300 flex items-center justify-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                <span>Online-Datenbank (Redis) aktiv – Matchmaking &amp; Züge synchron</span>
-              </div>
-            ) : null}
           </div>
         )}
 
         {/* SEARCHING VIEW */}
         {phase === "searching" && (
-          <div className="max-w-md w-full bg-slate-900/90 border border-slate-800 rounded-3xl p-8 shadow-2xl text-center">
+          <div
+            className={`max-w-md w-full border rounded-3xl p-8 shadow-2xl text-center ${
+              isDark
+                ? "bg-[#0a1120] border-blue-950/90"
+                : "bg-white border-slate-200"
+            }`}
+          >
             <div className="relative mx-auto w-24 h-24 mb-6 flex items-center justify-center">
-              <span className="absolute inset-0 rounded-full border-2 border-emerald-500/40 animate-ping" />
-              <span className="absolute inset-2 rounded-full border-2 border-emerald-400/60 animate-pulse" />
-              <div className="relative w-16 h-16 rounded-2xl bg-slate-800 border border-emerald-500/40 flex items-center justify-center">
+              <span className="absolute inset-0 rounded-full border-2 border-blue-500/40 animate-ping" />
+              <span className="absolute inset-2 rounded-full border-2 border-blue-400/60 animate-pulse" />
+              <div
+                className={`relative w-16 h-16 rounded-2xl border flex items-center justify-center ${
+                  isDark
+                    ? "bg-[#0f1b33] border-blue-500/40"
+                    : "bg-blue-50 border-blue-200"
+                }`}
+              >
                 <div className="w-11 h-11">
                   <ChessPiece piece="wN" />
                 </div>
@@ -940,36 +1043,58 @@ export function SchachApp() {
 
             <h2
               data-testid="searching-heading"
-              className="text-2xl font-bold text-white"
+              className={`text-2xl font-bold ${
+                isDark ? "text-white" : "text-slate-900"
+              }`}
             >
               Suche nach Gegner...
             </h2>
-            <p className="text-slate-400 text-sm mt-2">
+            <p
+              className={`text-sm mt-2 ${
+                isDark ? "text-slate-400" : "text-slate-500"
+              }`}
+            >
               Modus:{" "}
-              <span className="text-emerald-400 font-medium">
+              <span className="text-blue-500 font-medium">
                 {TIME_CONTROLS[timeControl].label}
               </span>
             </p>
 
-            <div className="mt-5 inline-flex items-center gap-3 px-4 py-2 rounded-full bg-slate-950/80 border border-slate-800 text-sm font-mono text-slate-200">
-              <span>⏱ {formatSearchElapsed(searchSeconds)}</span>
-              <span className="text-slate-600">•</span>
-              <span className="text-xs font-sans text-slate-400">
+            <div
+              className={`mt-5 inline-flex items-center gap-3 px-4 py-2 rounded-full border text-sm font-mono ${
+                isDark
+                  ? "bg-[#050914] border-blue-950 text-slate-200"
+                  : "bg-slate-50 border-slate-200 text-slate-700"
+              }`}
+            >
+              <span>{formatSearchElapsed(searchSeconds)}</span>
+              <span className="opacity-40">•</span>
+              <span
+                className={`text-xs font-sans ${
+                  isDark ? "text-slate-400" : "text-slate-500"
+                }`}
+              >
                 {queueCount} in der Warteschlange
               </span>
             </div>
 
-            <p className="text-xs text-slate-500 mt-5 leading-relaxed">
-              Sobald ein anderer Spieler ebenfalls auf{" "}
-              <strong className="text-slate-300">Gegner suchen</strong> drückt,
-              startet das Schachbrett automatisch.
+            <p
+              className={`text-xs mt-5 leading-relaxed ${
+                isDark ? "text-slate-400" : "text-slate-500"
+              }`}
+            >
+              Warten auf einen zweiten Spieler im gewählten Zeitmodus.
             </p>
 
             <button
               type="button"
               data-testid="cancel-search-btn"
               onClick={cancelSearch}
-              className="mt-6 w-full py-3 px-5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold text-sm transition cursor-pointer"
+              className={`mt-6 w-full py-3 px-5 rounded-xl border font-semibold text-sm transition cursor-pointer ${
+                isDark
+                  ? "bg-[#0f1b33] hover:bg-[#17284a] border-blue-900/70 text-slate-200"
+                  : "bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-800"
+              }`}
             >
               Suche abbrechen
             </button>
@@ -991,6 +1116,7 @@ export function SchachApp() {
                 isTurn={topPlayer.isTurn}
                 captured={topPlayer.captured}
                 advantage={topPlayer.advantage}
+                isDark={isDark}
               />
 
               {/* Chess Board */}
@@ -999,6 +1125,7 @@ export function SchachApp() {
                 orientation={orientation}
                 canMove={canMove}
                 lastMove={game.lastMove}
+                isDark={isDark}
                 onMove={handleMove}
               />
 
@@ -1012,30 +1139,53 @@ export function SchachApp() {
                 isTurn={bottomPlayer.isTurn}
                 captured={bottomPlayer.captured}
                 advantage={bottomPlayer.advantage}
+                isDark={isDark}
               />
             </div>
 
             {/* Side Info & Controls Column */}
-            <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
+            <div
+              className={`border rounded-2xl p-4 sm:p-5 shadow-xl space-y-4 ${
+                isDark
+                  ? "bg-[#0a1120] border-blue-950/90"
+                  : "bg-white border-slate-200"
+              }`}
+            >
               {/* Header info */}
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div
+                className={`flex items-center justify-between border-b pb-3 ${
+                  isDark ? "border-blue-950" : "border-slate-200"
+                }`}
+              >
                 <div>
-                  <div className="text-xs text-slate-400 uppercase tracking-wider font-semibold">
+                  <div
+                    className={`text-xs uppercase tracking-wider font-semibold ${
+                      isDark ? "text-slate-400" : "text-slate-500"
+                    }`}
+                  >
                     {TIME_CONTROLS[game.timeControl].label}
                   </div>
-                  <div className="text-sm font-medium text-slate-200 mt-0.5">
+                  <div
+                    className={`text-sm font-medium mt-0.5 ${
+                      isDark ? "text-slate-200" : "text-slate-800"
+                    }`}
+                  >
                     {game.status === "active"
                       ? game.yourColor === null
-                        ? `${
-                            game.turn === "w" ? "Weiß" : "Schwarz"
-                          } ist am Zug`
+                        ? `${game.turn === "w" ? "Weiß" : "Schwarz"} am Zug`
                         : game.turn === game.yourColor
-                          ? "🟢 Du bist am Zug"
-                          : "⏳ Gegner überlegt..."
+                          ? "Am Zug"
+                          : "Gegner am Zug"
                       : "Partie beendet"}
                   </div>
                 </div>
-                <span className="text-xs font-mono text-slate-500 bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800">
+                <span
+                  className={`text-xs font-mono px-2.5 py-1 rounded-lg border ${
+                    isDark
+                      ? "text-slate-400 bg-[#050914] border-blue-950"
+                      : "text-slate-500 bg-slate-50 border-slate-200"
+                  }`}
+                >
                   #{game.id}
                 </span>
               </div>
@@ -1046,10 +1196,16 @@ export function SchachApp() {
                   data-testid="game-result-banner"
                   className={`rounded-xl p-4 border ${
                     resultHeadline.tone === "win"
-                      ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-100"
+                      ? isDark
+                        ? "bg-blue-600/15 border-blue-500/45 text-blue-100"
+                        : "bg-blue-50 border-blue-300 text-blue-950"
                       : resultHeadline.tone === "loss"
-                        ? "bg-rose-500/15 border-rose-500/40 text-rose-100"
-                        : "bg-slate-800/80 border-slate-700 text-slate-100"
+                        ? isDark
+                          ? "bg-rose-500/15 border-rose-500/40 text-rose-100"
+                          : "bg-rose-50 border-rose-300 text-rose-900"
+                        : isDark
+                          ? "bg-[#0f1b33] border-blue-900/60 text-slate-100"
+                          : "bg-slate-100 border-slate-200 text-slate-900"
                   }`}
                 >
                   <div className="text-lg font-bold">{resultHeadline.title}</div>
@@ -1064,16 +1220,20 @@ export function SchachApp() {
                         <button
                           type="button"
                           onClick={() => handleAction("offer_rematch")}
-                          className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer transition"
+                          className="flex-1 py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs cursor-pointer transition"
                         >
-                          Revanche annehmen!
+                          Revanche annehmen
                         </button>
                       ) : (
                         <button
                           type="button"
                           disabled={game.rematchOfferBy === game.yourColor}
                           onClick={() => handleAction("offer_rematch")}
-                          className="flex-1 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-60 border border-slate-600 text-white font-semibold text-xs cursor-pointer transition"
+                          className={`flex-1 py-2.5 px-3 rounded-xl disabled:opacity-60 border font-semibold text-xs cursor-pointer transition ${
+                            isDark
+                              ? "bg-[#0f1b33] hover:bg-[#17284a] border-blue-800 text-white"
+                              : "bg-white hover:bg-slate-50 border-slate-300 text-slate-800"
+                          }`}
                         >
                           {game.rematchOfferBy === game.yourColor
                             ? "Revanche angefragt..."
@@ -1083,7 +1243,7 @@ export function SchachApp() {
                       <button
                         type="button"
                         onClick={() => startSearch(game.timeControl)}
-                        className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer transition"
+                        className="flex-1 py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs cursor-pointer transition"
                       >
                         Neuen Gegner suchen
                       </button>
@@ -1096,64 +1256,94 @@ export function SchachApp() {
               {game.status === "active" &&
                 game.yourColor !== null &&
                 game.drawOfferBy && (
-                  <div className="rounded-xl p-3 bg-amber-500/10 border border-amber-500/35 text-xs">
+                  <div
+                    className={`rounded-xl p-3 border text-xs ${
+                      isDark
+                        ? "bg-blue-500/10 border-blue-500/35 text-blue-200"
+                        : "bg-blue-50 border-blue-200 text-blue-900"
+                    }`}
+                  >
                     {game.drawOfferBy !== game.yourColor ? (
                       <div className="space-y-2">
-                        <p className="text-amber-200 font-medium">
-                          Dein Gegner bietet ein Remis (Unentschieden) an.
+                        <p className="font-medium">
+                          Remis-Angebot erhalten.
                         </p>
                         <div className="flex gap-2">
                           <button
                             type="button"
                             onClick={() => handleAction("accept_draw")}
-                            className="flex-1 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold cursor-pointer"
+                            className="flex-1 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold cursor-pointer"
                           >
                             Annehmen
                           </button>
                           <button
                             type="button"
                             onClick={() => handleAction("decline_draw")}
-                            className="flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                            className={`flex-1 py-1.5 rounded-lg cursor-pointer ${
+                              isDark
+                                ? "bg-[#0f1b33] hover:bg-[#17284a] text-slate-200"
+                                : "bg-white hover:bg-slate-100 text-slate-700 border border-slate-200"
+                            }`}
                           >
                             Ablehnen
                           </button>
                         </div>
                       </div>
                     ) : (
-                      <p className="text-amber-200">
-                        Remis-Angebot gesendet – warte auf Antwort...
-                      </p>
+                      <p>Remis-Angebot gesendet.</p>
                     )}
                   </div>
                 )}
 
               {/* Move History */}
               <div>
-                <div className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                <div
+                  className={`text-xs font-semibold uppercase tracking-wider mb-2 ${
+                    isDark ? "text-slate-400" : "text-slate-500"
+                  }`}
+                >
                   Zugverlauf ({game.moves.length})
                 </div>
                 <div
                   ref={moveListRef}
-                  className="h-56 overflow-y-auto rounded-xl bg-slate-950/70 border border-slate-800/80 p-2 font-mono text-xs"
+                  className={`h-56 overflow-y-auto rounded-xl border p-2 font-mono text-xs ${
+                    isDark
+                      ? "bg-[#050914] border-blue-950/90"
+                      : "bg-slate-50 border-slate-200"
+                  }`}
                 >
                   {movePairs.length === 0 ? (
-                    <div className="h-full flex items-center justify-center text-slate-500 font-sans">
-                      Weiß beginnt die Partie...
+                    <div
+                      className={`h-full flex items-center justify-center font-sans ${
+                        isDark ? "text-slate-500" : "text-slate-400"
+                      }`}
+                    >
+                      Weiß beginnt.
                     </div>
                   ) : (
                     <div className="space-y-0.5">
                       {movePairs.map((pair) => (
                         <div
                           key={pair.moveNumber}
-                          className="grid grid-cols-[36px_1fr_1fr] items-center px-2 py-1 rounded hover:bg-slate-800/50"
+                          className={`grid grid-cols-[36px_1fr_1fr] items-center px-2 py-1 rounded ${
+                            isDark ? "hover:bg-blue-950/40" : "hover:bg-slate-100"
+                          }`}
                         >
                           <span className="text-slate-500">
                             {pair.moveNumber}.
                           </span>
-                          <span className="text-slate-100 font-semibold">
+                          <span
+                            className={`font-semibold ${
+                              isDark ? "text-slate-100" : "text-slate-900"
+                            }`}
+                          >
                             {pair.white}
                           </span>
-                          <span className="text-slate-300 font-semibold">
+                          <span
+                            className={`font-semibold ${
+                              isDark ? "text-slate-300" : "text-slate-700"
+                            }`}
+                          >
                             {pair.black ?? ""}
                           </span>
                         </div>
@@ -1170,18 +1360,26 @@ export function SchachApp() {
                     type="button"
                     disabled={game.drawOfferBy === game.yourColor}
                     onClick={() => handleAction("offer_draw")}
-                    className="flex-1 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 border border-slate-700 text-slate-200 text-xs font-semibold transition cursor-pointer"
+                    className={`flex-1 py-2.5 px-3 rounded-xl disabled:opacity-50 border text-xs font-semibold transition cursor-pointer ${
+                      isDark
+                        ? "bg-[#0f1b33] hover:bg-[#17284a] border-blue-900/70 text-slate-200"
+                        : "bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-800"
+                    }`}
                   >
-                    🤝 Remis anbieten
+                    Remis anbieten
                   </button>
 
                   {!confirmResign ? (
                     <button
                       type="button"
                       onClick={() => setConfirmResign(true)}
-                      className="flex-1 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-rose-950/60 border border-slate-700 hover:border-rose-500/50 text-slate-200 hover:text-rose-200 text-xs font-semibold transition cursor-pointer"
+                      className={`flex-1 py-2.5 px-3 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+                        isDark
+                          ? "bg-[#0f1b33] hover:bg-rose-950/60 border-blue-900/70 hover:border-rose-500/50 text-slate-200 hover:text-rose-200"
+                          : "bg-slate-100 hover:bg-rose-50 border-slate-200 hover:border-rose-300 text-slate-800 hover:text-rose-700"
+                      }`}
                     >
-                      🏳️ Aufgeben
+                      Aufgeben
                     </button>
                   ) : (
                     <div className="flex-1 flex gap-1.5">
@@ -1190,14 +1388,18 @@ export function SchachApp() {
                         onClick={() => handleAction("resign")}
                         className="flex-1 py-2.5 px-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition cursor-pointer"
                       >
-                        Ja, aufgeben
+                        Bestätigen
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmResign(false)}
-                        className="px-2.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition cursor-pointer"
+                        className={`px-2.5 py-2.5 rounded-xl text-xs transition cursor-pointer ${
+                          isDark
+                            ? "bg-[#0f1b33] hover:bg-[#17284a] text-slate-300"
+                            : "bg-slate-200 hover:bg-slate-300 text-slate-700"
+                        }`}
                       >
-                        Nein
+                        Abbrechen
                       </button>
                     </div>
                   )}
@@ -1208,7 +1410,11 @@ export function SchachApp() {
               <button
                 type="button"
                 onClick={backToLobby}
-                className="w-full py-2 text-xs text-slate-400 hover:text-slate-200 transition cursor-pointer"
+                className={`w-full py-2 text-xs transition cursor-pointer ${
+                  isDark
+                    ? "text-slate-400 hover:text-slate-200"
+                    : "text-slate-500 hover:text-slate-800"
+                }`}
               >
                 ← Zurück zur Startseite
               </button>
@@ -1229,6 +1435,7 @@ interface PlayerBarProps {
   isTurn: boolean;
   captured: PieceCode[];
   advantage: number;
+  isDark: boolean;
 }
 
 function PlayerBar({
@@ -1240,6 +1447,7 @@ function PlayerBar({
   isTurn,
   captured,
   advantage,
+  isDark,
 }: PlayerBarProps) {
   const isLowTime = !unlimited && remainingMs < 20_000;
 
@@ -1247,8 +1455,12 @@ function PlayerBar({
     <div
       className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl border transition ${
         isTurn
-          ? "bg-slate-800/95 border-emerald-500/60 shadow-md shadow-emerald-500/10"
-          : "bg-slate-900/80 border-slate-800"
+          ? isDark
+            ? "bg-[#0f1b33] border-blue-500/70 shadow-md shadow-blue-500/10"
+            : "bg-blue-50 border-blue-500 shadow-sm"
+          : isDark
+            ? "bg-[#0a1120] border-blue-950/90"
+            : "bg-white border-slate-200"
       }`}
     >
       <div className="flex items-center gap-2.5 min-w-0">
@@ -1262,12 +1474,22 @@ function PlayerBar({
         />
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-sm text-white truncate">
+            <span
+              className={`font-semibold text-sm truncate ${
+                isDark ? "text-white" : "text-slate-900"
+              }`}
+            >
               {name}
             </span>
             {isYou && (
-              <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                Du
+              <span
+                className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded border ${
+                  isDark
+                    ? "bg-blue-500/20 text-blue-300 border-blue-500/30"
+                    : "bg-blue-100 text-blue-700 border-blue-200"
+                }`}
+              >
+                Ich
               </span>
             )}
           </div>
@@ -1279,7 +1501,11 @@ function PlayerBar({
                 </div>
               ))}
               {advantage > 0 && (
-                <span className="ml-1.5 text-[11px] font-semibold text-slate-400">
+                <span
+                  className={`ml-1.5 text-[11px] font-semibold ${
+                    isDark ? "text-slate-400" : "text-slate-500"
+                  }`}
+                >
                   +{advantage}
                 </span>
               )}
@@ -1291,12 +1517,18 @@ function PlayerBar({
       <div
         className={`px-3 py-1.5 rounded-lg font-mono text-sm sm:text-base font-bold tabular-nums border ${
           unlimited
-            ? "bg-slate-950/60 border-slate-800 text-slate-400"
+            ? isDark
+              ? "bg-[#050914] border-blue-950 text-slate-400"
+              : "bg-slate-100 border-slate-200 text-slate-500"
             : isTurn
               ? isLowTime
-                ? "bg-rose-500/20 border-rose-500 text-rose-200 animate-pulse"
-                : "bg-emerald-500/15 border-emerald-500/50 text-emerald-200"
-              : "bg-slate-950/80 border-slate-800 text-slate-400"
+                ? "bg-rose-500/20 border-rose-500 text-rose-400 animate-pulse"
+                : isDark
+                  ? "bg-blue-500/15 border-blue-500/50 text-blue-200"
+                  : "bg-blue-600 border-blue-600 text-white"
+              : isDark
+                ? "bg-[#050914] border-blue-950 text-slate-400"
+                : "bg-slate-100 border-slate-200 text-slate-500"
         }`}
       >
         {unlimited ? "∞" : formatClock(remainingMs)}

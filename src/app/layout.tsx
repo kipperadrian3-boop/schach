@@ -15,18 +15,16 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "SchachOnline – 1v1 Multiplayer Schach",
   description:
-    "Spiele kostenloses Online-Schach gegen echte Spieler: Gegner suchen, Partie starten und direkt live gegeneinander spielen.",
+    "1v1 Online-Schach mit automatischer Gegnersuche und Echtzeit-Synchronisation.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="de"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased dark`}
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-slate-950 text-slate-100">
-        {children}
-      </body>
+      <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );
 }

@@ -4,9 +4,3 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
-
-html,
-body {
-  background-color: #020617;
-  color: #f1f5f9;
-}

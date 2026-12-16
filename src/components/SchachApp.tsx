@@ -232,6 +232,10 @@ export function SchachApp() {
 
   const isDark = theme === "dark";
 
+  useEffect(() => {
+    document.documentElement.style.colorScheme = theme;
+  }, [theme]);
+
   const openGame = useCallback(
     (newGame: PublicGameState) => {
       searchActiveRef.current = false;

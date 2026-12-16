@@ -13,6 +13,8 @@ body {
 }
 
 .chess-board-surface {
+  color-scheme: only light;
+  forced-color-adjust: none;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;

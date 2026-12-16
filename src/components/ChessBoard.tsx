@@ -229,11 +229,11 @@ export function ChessBoard({
               piece.startsWith(orientation) &&
               chess.turn() === orientation;
 
-            let bgClass = isLight ? "bg-[#e2e8f0]" : "bg-[#4b7399]";
+            let squareColor = isLight ? "#e2e8f0" : "#4b7399";
             if (isSelected) {
-              bgClass = isLight ? "bg-[#93c5fd]" : "bg-[#2563eb]";
+              squareColor = isLight ? "#93c5fd" : "#2563eb";
             } else if (isLastFrom || isLastTo) {
-              bgClass = isLight ? "bg-[#bfdbfe]" : "bg-[#3b82f6]/85";
+              squareColor = isLight ? "#bfdbfe" : "#3b82f6";
             }
 
             return (
@@ -247,7 +247,8 @@ export function ChessBoard({
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUp}
                 onPointerCancel={() => setDrag(null)}
-                className={`relative flex items-center justify-center touch-none ${bgClass} ${
+                style={{ backgroundColor: squareColor, forcedColorAdjust: "none" }}
+                className={`relative flex items-center justify-center touch-none ${
                   isOwnMovable || isTarget ? "cursor-pointer" : "cursor-default"
                 }`}
               >

@@ -746,19 +746,19 @@ export function SchachApp() {
 
   return (
     <div
-      className={`min-h-screen flex flex-col transition-colors ${
+      className={`min-h-dvh flex flex-col transition-colors ${
         isDark ? "bg-[#030712] text-slate-100" : "bg-slate-50 text-slate-900"
       }`}
     >
       {/* Top Navbar */}
       <header
-        className={`border-b backdrop-blur-md transition-colors ${
+        className={`pt-[env(safe-area-inset-top)] border-b backdrop-blur-md transition-colors ${
           isDark
             ? "border-blue-950/80 bg-[#070d1a]/85"
             : "border-slate-200 bg-white/85"
         }`}
       >
-        <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
+        <div className="max-w-6xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={phase === "searching" ? cancelSearch : backToLobby}
@@ -818,7 +818,7 @@ export function SchachApp() {
               onClick={toggleTheme}
               data-testid="theme-toggle-btn"
               title={isDark ? "Heller Modus" : "Dunkler Modus"}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
+              className={`min-h-[40px] sm:min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer whitespace-nowrap ${
                 isDark
                   ? "bg-[#0c162b] hover:bg-[#132240] border-blue-900/60 text-slate-200"
                   : "bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700"
@@ -831,20 +831,23 @@ export function SchachApp() {
               type="button"
               onClick={toggleMute}
               title={muted ? "Ton einschalten" : "Ton stummschalten"}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
+              className={`min-h-[40px] sm:min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer whitespace-nowrap ${
                 isDark
                   ? "bg-[#0c162b] hover:bg-[#132240] border-blue-900/60 text-slate-200"
                   : "bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700"
               }`}
             >
-              {muted ? "🔇 Ton aus" : "🔊 Ton an"}
+              {muted ? "🔇" : "🔊"}
+              <span className="hidden xs:inline sm:inline ml-1">
+                {muted ? "Ton aus" : "Ton an"}
+              </span>
             </button>
           </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col items-center justify-center p-4 sm:p-6">
+      <main className="flex-1 flex flex-col items-center justify-center px-3 py-4 sm:p-6 pb-[max(1rem,env(safe-area-inset-bottom))]">
         {errorMsg && (
           <div
             className={`mb-4 max-w-xl w-full border px-4 py-3 rounded-xl text-sm flex items-center justify-between gap-3 ${
@@ -919,7 +922,7 @@ export function SchachApp() {
                   value={playerName}
                   onChange={(e) => handleNameChange(e.target.value)}
                   placeholder="Spielername"
-                  className={`w-full px-4 py-3 rounded-xl border focus:outline-none focus:border-blue-500 transition text-sm ${
+                  className={`w-full min-h-[44px] px-4 py-2.5 rounded-xl border focus:outline-none focus:border-blue-500 transition text-base sm:text-sm ${
                     isDark
                       ? "bg-[#050914] border-blue-950 text-white placeholder-slate-500"
                       : "bg-slate-50 border-slate-200 text-slate-900 placeholder-slate-400"
@@ -946,7 +949,7 @@ export function SchachApp() {
                         key={id}
                         type="button"
                         onClick={() => setTimeControl(id)}
-                        className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                        className={`min-h-[68px] p-3 rounded-xl border text-left transition cursor-pointer ${
                           selected
                             ? isDark
                               ? "bg-blue-600/20 border-blue-500 text-white shadow-sm shadow-blue-500/20"
@@ -993,7 +996,7 @@ export function SchachApp() {
                 data-testid="find-opponent-btn"
                 onClick={() => startSearch()}
                 disabled={!playerId}
-                className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 active:scale-[0.99] disabled:opacity-50 text-white font-bold text-lg shadow-lg shadow-blue-600/25 transition flex items-center justify-center gap-3 cursor-pointer"
+                className="w-full min-h-[52px] py-4 px-6 rounded-2xl bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 active:scale-[0.99] disabled:opacity-50 text-white font-bold text-lg shadow-lg shadow-blue-600/25 transition flex items-center justify-center gap-3 cursor-pointer"
               >
                 <span>Gegner suchen</span>
               </button>
@@ -1103,7 +1106,7 @@ export function SchachApp() {
 
         {/* PLAYING VIEW */}
         {phase === "playing" && game && topPlayer && bottomPlayer && (
-          <div className="max-w-5xl w-full grid grid-cols-1 lg:grid-cols-[minmax(0,560px)_1fr] gap-6 items-start">
+          <div className="w-full max-w-[560px] md:max-w-2xl lg:max-w-5xl grid grid-cols-1 lg:grid-cols-[minmax(0,560px)_1fr] gap-4 sm:gap-6 items-start">
             {/* Board Column */}
             <div className="w-full space-y-2.5">
               {/* Top Player Bar (Opponent) */}
@@ -1306,7 +1309,7 @@ export function SchachApp() {
                 </div>
                 <div
                   ref={moveListRef}
-                  className={`h-56 overflow-y-auto rounded-xl border p-2 font-mono text-xs ${
+                  className={`h-40 sm:h-52 lg:h-56 overflow-y-auto rounded-xl border p-2 font-mono text-xs ${
                     isDark
                       ? "bg-[#050914] border-blue-950/90"
                       : "bg-slate-50 border-slate-200"
@@ -1360,7 +1363,7 @@ export function SchachApp() {
                     type="button"
                     disabled={game.drawOfferBy === game.yourColor}
                     onClick={() => handleAction("offer_draw")}
-                    className={`flex-1 py-2.5 px-3 rounded-xl disabled:opacity-50 border text-xs font-semibold transition cursor-pointer ${
+                    className={`flex-1 min-h-[44px] py-2.5 px-3 rounded-xl disabled:opacity-50 border text-xs font-semibold transition cursor-pointer ${
                       isDark
                         ? "bg-[#0f1b33] hover:bg-[#17284a] border-blue-900/70 text-slate-200"
                         : "bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-800"
@@ -1373,7 +1376,7 @@ export function SchachApp() {
                     <button
                       type="button"
                       onClick={() => setConfirmResign(true)}
-                      className={`flex-1 py-2.5 px-3 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+                      className={`flex-1 min-h-[44px] py-2.5 px-3 rounded-xl border text-xs font-semibold transition cursor-pointer ${
                         isDark
                           ? "bg-[#0f1b33] hover:bg-rose-950/60 border-blue-900/70 hover:border-rose-500/50 text-slate-200 hover:text-rose-200"
                           : "bg-slate-100 hover:bg-rose-50 border-slate-200 hover:border-rose-300 text-slate-800 hover:text-rose-700"

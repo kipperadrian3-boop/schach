@@ -198,10 +198,13 @@ export function ChessBoard({
   };
 
   return (
-    <div className="relative select-none w-full max-w-[560px] aspect-square mx-auto">
+    <div
+      onContextMenu={(e) => e.preventDefault()}
+      className="chess-board-surface relative select-none touch-none w-full max-w-[min(560px,calc(100vw-1.25rem),60dvh)] sm:max-w-[min(560px,74dvh)] aspect-square mx-auto"
+    >
       <div
         ref={boardRef}
-        className={`grid grid-cols-8 grid-rows-8 w-full h-full rounded-xl overflow-hidden border-2 shadow-2xl ${
+        className={`grid grid-cols-8 grid-rows-8 w-full h-full rounded-xl overflow-hidden border-2 shadow-2xl touch-none ${
           isDark ? "border-blue-900/70" : "border-slate-300"
         }`}
       >

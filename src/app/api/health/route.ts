@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getQueueOverview } from "@/lib/chess-service";
 import { getStorageMode, isVercelWithoutRedis } from "@/lib/store";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   try {
     const overview = await getQueueOverview();

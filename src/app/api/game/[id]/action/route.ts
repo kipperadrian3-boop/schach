@@ -5,6 +5,8 @@ import {
   performGameAction,
 } from "@/lib/chess-service";
 
+export const dynamic = "force-dynamic";
+
 const ALLOWED_ACTIONS = new Set<GameActionType>([
   "resign",
   "offer_draw",

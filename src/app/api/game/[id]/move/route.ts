@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GameRuleError, submitMove } from "@/lib/chess-service";
 
+export const dynamic = "force-dynamic";
+
 export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }

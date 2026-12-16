@@ -289,13 +289,25 @@ export async function leaveMatchmaking(playerId: string): Promise<void> {
 
 export async function getQueueOverview(): Promise<{
   searchingCount: number;
+  byMode: Record<TimeControlId, number>;
 }> {
   const now = Date.now();
   const rawQueue = (await storeGet<QueueEntry[]>(QUEUE_KEY)) ?? [];
-  const activeCount = rawQueue.filter(
+  const active = rawQueue.filter(
     (entry) => now - entry.lastSeenAt <= QUEUE_STALE_MS
-  ).length;
-  return { searchingCount: activeCount };
+  );
+  const byMode: Record<TimeControlId, number> = {
+    bullet_3_2: 0,
+    blitz_5_0: 0,
+    rapid_10_0: 0,
+    unlimited: 0,
+  };
+  for (const entry of active) {
+    if (entry.timeControl in byMode) {
+      byMode[entry.timeControl] += 1;
+    }
+  }
+  return { searchingCount: active.length, byMode };
 }
 
 export async function getGameForViewer(

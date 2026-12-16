@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import Redis from "ioredis";
 
 export type StorageMode = "redis" | "memory";
 
@@ -7,7 +8,7 @@ interface RedisCredentials {
   token: string;
 }
 
-function getRedisCredentials(): RedisCredentials | null {
+function getRedisRestCredentials(): RedisCredentials | null {
   const url =
     process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
   const token =
@@ -18,8 +19,12 @@ function getRedisCredentials(): RedisCredentials | null {
   return null;
 }
 
+function getRedisTcpUrl(): string | null {
+  return process.env.REDIS_URL || process.env.KV_URL || null;
+}
+
 export function getStorageMode(): StorageMode {
-  return getRedisCredentials() ? "redis" : "memory";
+  return getRedisRestCredentials() || getRedisTcpUrl() ? "redis" : "memory";
 }
 
 export function isVercelWithoutRedis(): boolean {
@@ -38,7 +43,27 @@ interface GlobalMemoryStore {
 
 const globalForStore = globalThis as unknown as {
   __schachMemoryStore?: GlobalMemoryStore;
+  __schachTcpRedis?: Redis;
+  __schachTcpRedisUrl?: string;
 };
+
+function getTcpClient(): Redis | null {
+  const tcpUrl = getRedisTcpUrl();
+  if (!tcpUrl) return null;
+
+  if (
+    !globalForStore.__schachTcpRedis ||
+    globalForStore.__schachTcpRedisUrl !== tcpUrl
+  ) {
+    globalForStore.__schachTcpRedis = new Redis(tcpUrl, {
+      maxRetriesPerRequest: 2,
+      connectTimeout: 5000,
+      lazyConnect: true,
+    });
+    globalForStore.__schachTcpRedisUrl = tcpUrl;
+  }
+  return globalForStore.__schachTcpRedis;
+}
 
 function getMemoryStore(): GlobalMemoryStore {
   if (!globalForStore.__schachMemoryStore) {
@@ -50,7 +75,7 @@ function getMemoryStore(): GlobalMemoryStore {
   return globalForStore.__schachMemoryStore;
 }
 
-async function redisCommand<T = unknown>(
+async function redisRestCommand<T = unknown>(
   creds: RedisCredentials,
   args: (string | number)[]
 ): Promise<T> {
@@ -81,9 +106,20 @@ function sleep(ms: number): Promise<void> {
 }
 
 export async function storeGet<T>(key: string): Promise<T | null> {
-  const creds = getRedisCredentials();
-  if (creds) {
-    const raw = await redisCommand<string | null>(creds, ["GET", key]);
+  const restCreds = getRedisRestCredentials();
+  if (restCreds) {
+    const raw = await redisRestCommand<string | null>(restCreds, ["GET", key]);
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as T;
+    } catch {
+      return null;
+    }
+  }
+
+  const tcp = getTcpClient();
+  if (tcp) {
+    const raw = await tcp.get(key);
     if (!raw) return null;
     try {
       return JSON.parse(raw) as T;
@@ -112,12 +148,28 @@ export async function storeSet<T>(
   ttlSeconds?: number
 ): Promise<void> {
   const serialized = JSON.stringify(value);
-  const creds = getRedisCredentials();
-  if (creds) {
+  const restCreds = getRedisRestCredentials();
+  if (restCreds) {
     if (ttlSeconds && ttlSeconds > 0) {
-      await redisCommand(creds, ["SET", key, serialized, "EX", ttlSeconds]);
+      await redisRestCommand(restCreds, [
+        "SET",
+        key,
+        serialized,
+        "EX",
+        ttlSeconds,
+      ]);
     } else {
-      await redisCommand(creds, ["SET", key, serialized]);
+      await redisRestCommand(restCreds, ["SET", key, serialized]);
+    }
+    return;
+  }
+
+  const tcp = getTcpClient();
+  if (tcp) {
+    if (ttlSeconds && ttlSeconds > 0) {
+      await tcp.set(key, serialized, "EX", ttlSeconds);
+    } else {
+      await tcp.set(key, serialized);
     }
     return;
   }
@@ -125,14 +177,21 @@ export async function storeSet<T>(
   const mem = getMemoryStore();
   mem.data.set(key, {
     value: serialized,
-    expiresAt: ttlSeconds && ttlSeconds > 0 ? Date.now() + ttlSeconds * 1000 : null,
+    expiresAt:
+      ttlSeconds && ttlSeconds > 0 ? Date.now() + ttlSeconds * 1000 : null,
   });
 }
 
 export async function storeDelete(key: string): Promise<void> {
-  const creds = getRedisCredentials();
-  if (creds) {
-    await redisCommand(creds, ["DEL", key]);
+  const restCreds = getRedisRestCredentials();
+  if (restCreds) {
+    await redisRestCommand(restCreds, ["DEL", key]);
+    return;
+  }
+
+  const tcp = getTcpClient();
+  if (tcp) {
+    await tcp.del(key);
     return;
   }
 
@@ -142,32 +201,37 @@ export async function storeDelete(key: string): Promise<void> {
 
 /**
  * Executes a critical section under a named lock so matchmaking and game
- * state transitions are atomic in both single-process memory and Redis.
+ * state transitions are atomic across single-process memory, Upstash REST, or TCP Redis.
  */
 export async function withLock<T>(
   lockName: string,
   fn: () => Promise<T>
 ): Promise<T> {
-  const creds = getRedisCredentials();
-  if (creds) {
+  const restCreds = getRedisRestCredentials();
+  const tcp = restCreds ? null : getTcpClient();
+
+  if (restCreds || tcp) {
     const lockKey = `schach:lock:${lockName}`;
     const token = randomUUID();
     let acquired = false;
 
-    for (let attempt = 0; attempt < 25; attempt++) {
-      const res = await redisCommand<string | null>(creds, [
-        "SET",
-        lockKey,
-        token,
-        "NX",
-        "PX",
-        5000,
-      ]);
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const res = restCreds
+        ? await redisRestCommand<string | null>(restCreds, [
+            "SET",
+            lockKey,
+            token,
+            "NX",
+            "PX",
+            5000,
+          ])
+        : await tcp!.set(lockKey, token, "PX", 5000, "NX");
+
       if (res === "OK") {
         acquired = true;
         break;
       }
-      await sleep(40 + Math.floor(Math.random() * 40));
+      await sleep(35 + Math.floor(Math.random() * 35));
     }
 
     if (!acquired) {
@@ -177,9 +241,21 @@ export async function withLock<T>(
     try {
       return await fn();
     } finally {
-      const current = await redisCommand<string | null>(creds, ["GET", lockKey]);
-      if (current === token) {
-        await redisCommand(creds, ["DEL", lockKey]).catch(() => undefined);
+      if (restCreds) {
+        const current = await redisRestCommand<string | null>(restCreds, [
+          "GET",
+          lockKey,
+        ]).catch(() => null);
+        if (current === token) {
+          await redisRestCommand(restCreds, ["DEL", lockKey]).catch(
+            () => undefined
+          );
+        }
+      } else if (tcp) {
+        const current = await tcp.get(lockKey).catch(() => null);
+        if (current === token) {
+          await tcp.del(lockKey).catch(() => undefined);
+        }
       }
     }
   }

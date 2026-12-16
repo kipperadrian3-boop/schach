@@ -12,6 +12,7 @@ export async function GET() {
       storageMode: getStorageMode(),
       isVercelWithoutRedis: isVercelWithoutRedis(),
       searchingCount: overview.searchingCount,
+      byMode: overview.byMode,
     });
   } catch (err) {
     return NextResponse.json(

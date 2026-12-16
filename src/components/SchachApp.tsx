@@ -18,6 +18,7 @@ interface HealthInfo {
   storageMode: "redis" | "memory";
   isVercelWithoutRedis: boolean;
   searchingCount: number;
+  byMode?: Record<TimeControlId, number>;
 }
 
 const PIECE_VALUES: Record<string, number> = {
@@ -127,6 +128,8 @@ export function SchachApp() {
   const [lastSyncClientMs, setLastSyncClientMs] = useState<number>(0);
 
   const searchActiveRef = useRef(false);
+  const gameVersionRef = useRef<number>(0);
+  const isSubmittingMoveRef = useRef<boolean>(false);
   const prevMovesLenRef = useRef<number>(0);
   const prevStatusRef = useRef<string>("active");
   const moveListRef = useRef<HTMLDivElement | null>(null);
@@ -164,6 +167,7 @@ export function SchachApp() {
               game?: PublicGameState;
             };
             if (data.game && !cancelled) {
+              gameVersionRef.current = data.game.version;
               setGame(data.game);
               setLastSyncClientMs(Date.now());
               prevMovesLenRef.current = data.game.moves.length;
@@ -217,6 +221,7 @@ export function SchachApp() {
   const openGame = useCallback(
     (newGame: PublicGameState) => {
       searchActiveRef.current = false;
+      gameVersionRef.current = newGame.version;
       setGame(newGame);
       setLastSyncClientMs(Date.now());
       setConfirmResign(false);
@@ -338,20 +343,61 @@ export function SchachApp() {
     };
   }, [phase, playerId, playerName, timeControl, openGame]);
 
-  // Poll live game state
+  // Poll live game state sequentially with monotonic version guard
   useEffect(() => {
     if (phase !== "playing" || !game?.id || !playerId) return;
 
+    const gameId = game.id;
     let cancelled = false;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    let controller: AbortController | null = null;
+    let notFoundStreak = 0;
+
+    const scheduleNext = (delayMs: number) => {
+      if (cancelled) return;
+      timeoutId = setTimeout(pollGame, delayMs);
+    };
+
     const pollGame = async () => {
+      if (cancelled) return;
+      if (isSubmittingMoveRef.current) {
+        scheduleNext(250);
+        return;
+      }
+
+      controller = new AbortController();
+      let nextDelay = game.status === "active" ? 500 : 1200;
+
       try {
         const res = await fetch(
-          `/api/game/${encodeURIComponent(game.id)}?playerId=${encodeURIComponent(
+          `/api/game/${encodeURIComponent(gameId)}?playerId=${encodeURIComponent(
             playerId
-          )}&sinceVersion=${game.version}`,
-          { cache: "no-store" }
+          )}&sinceVersion=${gameVersionRef.current}`,
+          { cache: "no-store", signal: controller.signal }
         );
-        if (!res.ok || cancelled) return;
+
+        if (cancelled) return;
+
+        if (res.status === 404) {
+          notFoundStreak += 1;
+          if (notFoundStreak >= 2) {
+            setErrorMsg(
+              health?.isVercelWithoutRedis
+                ? "Partie auf diesem Server nicht gefunden (Vercel läuft ohne Redis im Arbeitsspeicher). Bitte verbinde Upstash Redis im Vercel-Dashboard unter Storage."
+                : "Die Partie wurde auf dem Server nicht mehr gefunden."
+            );
+            nextDelay = 2500;
+          }
+          scheduleNext(nextDelay);
+          return;
+        }
+
+        if (!res.ok) {
+          scheduleNext(1000);
+          return;
+        }
+
+        notFoundStreak = 0;
         const data = (await res.json()) as
           | {
               unchanged: true;
@@ -364,10 +410,18 @@ export function SchachApp() {
               game: PublicGameState;
             };
 
-        if (cancelled) return;
+        if (cancelled || isSubmittingMoveRef.current) {
+          scheduleNext(nextDelay);
+          return;
+        }
 
         if (!data.unchanged && data.game) {
           const next = data.game;
+          if (next.version < gameVersionRef.current) {
+            scheduleNext(nextDelay);
+            return;
+          }
+
           // Sound triggers
           if (next.moves.length > prevMovesLenRef.current) {
             const latestMove = next.moves[next.moves.length - 1];
@@ -388,10 +442,12 @@ export function SchachApp() {
             playChessSound("end", muted);
           }
 
+          gameVersionRef.current = next.version;
           prevMovesLenRef.current = next.moves.length;
           prevStatusRef.current = next.status;
           setGame(next);
           setLastSyncClientMs(Date.now());
+          nextDelay = next.status === "active" ? 500 : 1200;
 
           // Automatically transition if rematch game was created
           if (next.rematchGameId) {
@@ -405,22 +461,25 @@ export function SchachApp() {
               const rData = await rRes.json();
               if (rData.game) {
                 openGame(rData.game);
+                return;
               }
             }
           }
         }
       } catch {
-        // Ignore transient errors
+        // Ignore transient abort/network errors and retry
       }
+
+      scheduleNext(nextDelay);
     };
 
-    const intervalMs = game.status === "active" ? 500 : 1200;
-    const timer = setInterval(pollGame, intervalMs);
+    scheduleNext(game.status === "active" ? 450 : 1000);
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      if (timeoutId) clearTimeout(timeoutId);
+      if (controller) controller.abort();
     };
-  }, [phase, game?.id, game?.version, game?.status, playerId, muted, openGame]);
+  }, [phase, game?.id, game?.status, playerId, muted, openGame, health?.isVercelWithoutRedis]);
 
   // Smooth client-side clock interpolation
   useEffect(() => {
@@ -478,27 +537,54 @@ export function SchachApp() {
       return;
     }
 
+    isSubmittingMoveRef.current = true;
     try {
-      const res = await fetch(`/api/game/${encodeURIComponent(game.id)}/move`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playerId, from, to, promotion }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Zug wurde abgelehnt.");
+      let lastError: Error | null = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const res = await fetch(
+            `/api/game/${encodeURIComponent(game.id)}/move`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ playerId, from, to, promotion }),
+            }
+          );
+          const data = await res.json();
+          if (!res.ok) {
+            const err = new Error(data.error || "Zug wurde abgelehnt.");
+            // Only retry transient 5xx server errors, not 4xx rule/404 errors
+            if (res.status >= 500 && attempt === 0) {
+              lastError = err;
+              continue;
+            }
+            throw err;
+          }
+          if (data.game) {
+            gameVersionRef.current = data.game.version;
+            prevMovesLenRef.current = data.game.moves.length;
+            prevStatusRef.current = data.game.status;
+            setGame(data.game);
+            setLastSyncClientMs(Date.now());
+          }
+          lastError = null;
+          break;
+        } catch (err) {
+          lastError =
+            err instanceof Error
+              ? err
+              : new Error("Fehler beim Senden des Zuges.");
+          if (attempt === 1) throw lastError;
+        }
       }
-      if (data.game) {
-        prevMovesLenRef.current = data.game.moves.length;
-        prevStatusRef.current = data.game.status;
-        setGame(data.game);
-        setLastSyncClientMs(Date.now());
-      }
+      if (lastError) throw lastError;
     } catch (err) {
       setGame(prevGame);
       setErrorMsg(
         err instanceof Error ? err.message : "Fehler beim Senden des Zuges."
       );
+    } finally {
+      isSubmittingMoveRef.current = false;
     }
   };
 
@@ -525,6 +611,7 @@ export function SchachApp() {
       }
       if (data.game) {
         const updated = data.game as PublicGameState;
+        gameVersionRef.current = updated.version;
         prevStatusRef.current = updated.status;
         setGame(updated);
         setLastSyncClientMs(Date.now());
@@ -757,6 +844,7 @@ export function SchachApp() {
                   {(Object.keys(TIME_CONTROLS) as TimeControlId[]).map((id) => {
                     const cfg = TIME_CONTROLS[id];
                     const selected = timeControl === id;
+                    const waitingInMode = health?.byMode?.[id] ?? 0;
                     return (
                       <button
                         key={id}
@@ -768,7 +856,14 @@ export function SchachApp() {
                             : "bg-slate-950/50 border-slate-800 text-slate-300 hover:border-slate-700 hover:bg-slate-800/50"
                         }`}
                       >
-                        <div className="font-semibold text-sm">{cfg.label}</div>
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="font-semibold text-sm">{cfg.label}</span>
+                          {waitingInMode > 0 && (
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                              {waitingInMode} wartet
+                            </span>
+                          )}
+                        </div>
                         <div className="text-xs text-slate-400 mt-0.5">
                           {cfg.description}
                         </div>
@@ -804,14 +899,29 @@ export function SchachApp() {
               )}
             </div>
 
-            {health?.isVercelWithoutRedis && (
-              <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 text-xs text-amber-200 leading-relaxed">
-                <strong>Hinweis für Vercel:</strong> Die App läuft aktuell im
-                In-Memory-Modus. Für 100% zuverlässiges Online-Matchmaking über
-                mehrere Vercel-Serverinstanzen verbinde in deinem Vercel-Projekt
-                unter <em>Storage → Marketplace → Upstash Redis</em> (kostenlos).
+            {health?.isVercelWithoutRedis ? (
+              <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 text-xs text-amber-200 leading-relaxed space-y-1.5">
+                <div className="font-bold text-amber-100">
+                  ⚠️ Wichtig für zuverlässiges Online-Spielen auf Vercel:
+                </div>
+                <p>
+                  Aktuell läuft der Server ohne gemeinsame Datenbank (nur im
+                  lokalen RAM). Dadurch kann bei mehreren Vercel-Servern
+                  „Partie nicht gefunden“ erscheinen.
+                </p>
+                <p className="text-amber-100/90">
+                  <strong>Lösung (1 Minute, kostenlos):</strong> Öffne in Vercel
+                  dein Projekt → <em>Storage → Create Database → Upstash Redis</em>{" "}
+                  (oder <em>Redis</em>), verbinde die Datenbank mit{" "}
+                  <strong>schach22</strong> und klicke auf <strong>Redeploy</strong>.
+                </p>
               </div>
-            )}
+            ) : health?.storageMode === "redis" ? (
+              <div className="bg-emerald-500/10 border border-emerald-500/25 rounded-2xl px-4 py-2.5 text-xs text-emerald-300 flex items-center justify-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                <span>Online-Datenbank (Redis) aktiv – Matchmaking &amp; Züge synchron</span>
+              </div>
+            ) : null}
           </div>
         )}
 

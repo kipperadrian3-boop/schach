@@ -29,8 +29,9 @@ export function ChessPiece({ piece, className = "w-full h-full" }: ChessPiecePro
   return (
     <svg
       viewBox="0 0 45 45"
-      className={className}
-      aria-label={piece}
+      className={`${className} pointer-events-none`}
+      style={{ pointerEvents: "none" }}
+      aria-hidden="true"
     >
       {type === "K" && (
         <g

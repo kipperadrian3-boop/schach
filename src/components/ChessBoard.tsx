@@ -233,6 +233,8 @@ export function ChessBoard({
               <div
                 key={sq}
                 data-square={sq}
+                role="button"
+                aria-label={piece ? `${sq} ${piece}` : sq}
                 onClick={() => handleSquareClick(sq)}
                 onPointerDown={(e) => handlePointerDown(e, sq)}
                 onPointerMove={handlePointerMove}
@@ -287,7 +289,7 @@ export function ChessBoard({
 
                 {/* Piece */}
                 {piece && !isHiddenWhileDragging && (
-                  <div className="w-[84%] h-[84%] z-20 transition-transform duration-75">
+                  <div className="w-[84%] h-[84%] z-20 pointer-events-none transition-transform duration-75">
                     <ChessPiece piece={piece} />
                   </div>
                 )}
